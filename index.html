@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Package Pricing Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --surface2: #f0f0ee;
+    --border: rgba(0,0,0,0.08);
+    --border-strong: rgba(0,0,0,0.14);
+    --text: #1a1a18;
+    --muted: #8a8a86;
+    --accent: #2563a8;
+    --accent-dim: rgba(37,99,168,0.07);
+    --red: #b83025;
+    --red-dim: rgba(184,48,37,0.07);
+    --green: #1a7a40;
+    --green-dim: rgba(26,122,64,0.07);
+    --orange: #b85c00;
+    --radius: 6px;
+    --radius-lg: 10px;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    min-height: 100vh;
+    padding: 28px 24px 64px;
+  }
+
+  /* ── Saved packages bar ── */
+  .pkg-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .pkg-bar-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    white-space: nowrap;
+  }
+
+  .pkg-bar select {
+    font-family: var(--sans);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--surface);
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 6px 10px;
+    outline: none;
+    cursor: pointer;
+    min-width: 200px;
+  }
+
+  .bar-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 7px 12px;
+    border-radius: var(--radius);
+    border: 0.5px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.12s;
+  }
+
+  .bar-btn:hover { background: var(--surface2); }
+  .bar-btn.primary { background: var(--text); color: #fff; border-color: var(--text); }
+  .bar-btn.primary:hover { opacity: 0.8; }
+  .bar-btn.danger { color: var(--red); border-color: rgba(184,48,37,0.3); }
+  .bar-btn.danger:hover { background: var(--red-dim); }
+  .bar-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .header-left h1 { font-size: 18px; font-weight: 500; letter-spacing: -0.02em; margin-bottom: 2px; }
+  .header-left p  { font-size: 12px; color: var(--muted); }
+  .header-right   { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .input-block {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    padding: 8px 12px;
+  }
+
+  .input-block label {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+  }
+
+  .input-block input[type="text"] {
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    background: none;
+    border: none;
+    outline: none;
+    min-width: 60px;
+  }
+
+  .input-block input[type="number"] {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--accent);
+    background: none;
+    border: none;
+    outline: none;
+    width: 110px;
+    text-align: right;
+  }
+
+  .input-block .currency { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  /* ── Action buttons ── */
+  .action-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    color: var(--text);
+    background: var(--surface);
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    padding: 9px 14px;
+    cursor: pointer;
+    transition: all 0.12s;
+    white-space: nowrap;
+  }
+
+  .action-btn:hover { background: var(--surface2); }
+  .action-btn.dark { background: var(--text); color: #fff; border-color: var(--text); }
+  .action-btn.dark:hover { opacity: 0.8; }
+  .action-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+  /* ── Table ── */
+  .table-wrap {
+    background: var(--surface);
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+
+  colgroup col:nth-child(1)  { width: 16%; }
+  colgroup col:nth-child(2)  { width: 9%;  }
+  colgroup col:nth-child(3)  { width: 6%;  }
+  colgroup col:nth-child(4)  { width: 10%; }
+  colgroup col:nth-child(5)  { width: 10%; }
+  colgroup col:nth-child(6)  { width: 9%;  }
+  colgroup col:nth-child(7)  { width: 10%; }
+  colgroup col:nth-child(8)  { width: 9%;  }
+  colgroup col:nth-child(9)  { width: 9%;  }
+  colgroup col:nth-child(10) { width: 8%;  }
+  colgroup col:nth-child(11) { width: 4%;  }
+
+  thead tr { background: var(--surface2); border-bottom: 0.5px solid var(--border-strong); }
+
+  th {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    padding: 10px;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  th:first-child, th:nth-child(2), th:nth-child(3) { text-align: left; }
+
+  tbody tr { border-bottom: 0.5px solid var(--border); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #fafaf8; }
+
+  td { padding: 8px 10px; text-align: right; vertical-align: middle; }
+  td:first-child, td:nth-child(2), td:nth-child(3) { text-align: left; }
+
+  input.cell {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    text-align: right;
+    padding: 3px 4px;
+    border-radius: 3px;
+    transition: background 0.1s;
+  }
+
+  input.cell:focus { background: #efefed; }
+  input.cell.left  { text-align: left; }
+
+  select.cell {
+    width: 100%;
+    background: var(--surface2);
+    border: 0.5px solid var(--border-strong);
+    outline: none;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+    padding: 4px;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+
+  .num  { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .gain { font-family: var(--mono); font-size: 12px; color: var(--green); font-weight: 500; }
+  .loss { font-family: var(--mono); font-size: 12px; color: var(--red);   font-weight: 500; }
+
+  .del-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--muted); font-size: 16px; line-height: 1;
+    padding: 2px 4px; border-radius: 3px;
+    transition: color 0.1s, background 0.1s;
+    display: block; margin: 0 auto;
+  }
+  .del-btn:hover { color: var(--red); background: var(--red-dim); }
+
+  .add-btn {
+    font-family: var(--mono); font-size: 11px;
+    color: var(--muted); background: var(--surface);
+    border: 0.5px dashed var(--border-strong);
+    border-radius: var(--radius); padding: 8px 16px;
+    cursor: pointer; transition: all 0.1s;
+    width: 100%; text-align: center; margin-bottom: 20px;
+  }
+  .add-btn:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+
+  /* ── Summary ── */
+  .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+
+  .metric {
+    background: var(--surface);
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+  }
+
+  .metric-label { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; }
+  .metric-value { font-family: var(--mono); font-size: 17px; font-weight: 500; color: var(--text); }
+  .metric-value.green  { color: var(--green); }
+  .metric-value.red    { color: var(--red); }
+  .metric-value.accent { color: var(--accent); }
+  .metric-sub { font-family: var(--mono); font-size: 11px; margin-top: 4px; }
+
+  .badge { display: inline-block; font-family: var(--mono); font-size: 10px; padding: 2px 8px; border-radius: 3px; margin-top: 6px; }
+  .badge-ok   { background: var(--green-dim); color: var(--green); }
+  .badge-warn { background: var(--red-dim);   color: var(--red); }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: #fff;
+    font-family: var(--mono); font-size: 12px;
+    padding: 10px 20px; border-radius: var(--radius-lg);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 999;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 700px) {
+    .summary-grid { grid-template-columns: repeat(2, 1fr); }
+    .table-wrap   { overflow-x: auto; }
+  }
+
+  /* Hotel dept input */
+  input.hotel-sell {
+    width: 100%;
+    background: rgba(184,92,0,0.05);
+    border: 0.5px solid rgba(184,92,0,0.3);
+    outline: none;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--orange);
+    font-weight: 500;
+    padding: 4px 6px;
+    border-radius: var(--radius);
+    text-align: right;
+  }
+  input.hotel-sell::placeholder { color: rgba(184,92,0,0.45); font-size: 11px; }
+  input.hotel-sell:focus { background: rgba(184,92,0,0.09); border-color: rgba(184,92,0,0.6); }
+  .hotel-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(184,92,0,0.1);
+    color: var(--orange);
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+
+<!-- Saved Packages Bar -->
+<div class="pkg-bar">
+  <span class="pkg-bar-label">Saved</span>
+  <select id="pkg-select" onchange="loadPackage()">
+    <option value="">— เลือก Package ที่บันทึกไว้ —</option>
+  </select>
+  <button class="bar-btn primary" onclick="savePackage()">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5l-5 5-5-5"/><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 2v4h6V2"/></svg>
+    Save Package
+  </button>
+  <button class="bar-btn danger" onclick="deletePackage()">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M6 4V2h4v2M5 4v9h6V4"/></svg>
+    Delete
+  </button>
+</div>
+
+<div id="snap">
+
+<header>
+  <div class="header-left">
+    <h1>Package Pricing Calculator</h1>
+    <p>Cost = 40% ของราคาขาย net</p>
+  </div>
+  <div class="header-right">
+    <div class="input-block">
+      <label>Package</label>
+      <input type="text" id="pkg-name" placeholder="ชื่อ Package..."
+        oninput="this.style.width=((this.value.length||this.placeholder.length)+2)+'ch'"
+        style="width:18ch;">
+    </div>
+    <div class="input-block">
+      <label>Target</label>
+      <input type="number" id="target" value="39000" oninput="calc()">
+      <span class="currency">฿</span>
+    </div>
+    <button class="action-btn" onclick="exportExcel()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M5 6l2 2-2 2M8 10h3"/></svg>
+      Excel
+    </button>
+    <button class="action-btn dark" id="save-btn" onclick="saveImage()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1v9M5 7l3 3 3-3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg>
+      รูปภาพ
+    </button>
+  </div>
+</header>
+
+<div class="table-wrap">
+  <table>
+    <colgroup><col><col><col><col><col><col><col><col><col><col><col></colgroup>
+    <thead>
+      <tr>
+        <th>รายการ</th><th>Dept.</th><th>Unit</th>
+        <th>PP / Unit</th><th>PP รวม</th><th>Discount / Hotel net</th>
+        <th>ราคาขาย net</th><th>Cost 40%</th>
+        <th>Margin ฿</th><th>Margin %</th><th></th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<button class="add-btn" id="add-btn" onclick="addRow()">+ เพิ่มรายการ</button>
+
+<div class="summary-grid">
+  <div class="metric">
+    <div class="metric-label">Publish Price รวม</div>
+    <div class="metric-value" id="m-pub">—</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">ราคาขายรวม</div>
+    <div class="metric-value accent" id="m-sell">—</div>
+    <div id="m-diff"></div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Cost รวม (40%)</div>
+    <div class="metric-value red" id="m-cost">—</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Margin รวม</div>
+    <div class="metric-value green" id="m-margin">—</div>
+    <div class="metric-sub" style="color:var(--green)" id="m-mpct"></div>
+  </div>
+</div>
+
+</div><!-- /snap -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DEFAULTS = [
+  { name: 'Camp Merch',       dept: 'Retail',  unit: 1, ppunit: 2500,  disc: 5 },
+  { name: 'Lunch × 3',        dept: 'F&B',     unit: 1, ppunit: 990,   disc: 0 },
+  { name: 'Training Session', dept: 'Sports',  unit: 1, ppunit: 39000, disc: 5 },
+  { name: 'Pool Night Gala',  dept: 'Sports',  unit: 1, ppunit: 800,   disc: 5 },
+];
+
+const DISC_OPTS = [0,5,10,15,20,25,30,50,100];
+const LS_KEY = 'pkg_pricing_v1';
+let rid = 0;
+
+/* ── Toast ── */
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ── Row builders ── */
+function makeRow(d) {
+  const id = rid++;
+  const tr = document.createElement('tr');
+  tr.id = 'r' + id;
+  const opts = DISC_OPTS.map(v =>
+    `<option value="${v}" ${d.disc==v?'selected':''}>${v}%</option>`
+  ).join('');
+  const isHotel = (d.dept||'').toLowerCase() === 'hotel';
+  tr.innerHTML = `
+    <td><input class="cell left" type="text" value="${escH(d.name)}" oninput="calc()"></td>
+    <td><input class="cell left dept-input" type="text" value="${escH(d.dept)}" oninput="onDeptChange(this,${id})"></td>
+    <td><input class="cell" type="number" value="${d.unit}" min="1" step="1" oninput="calc()"></td>
+    <td><input class="cell" type="number" value="${d.ppunit}" min="0" oninput="calc()"></td>
+    <td class="num" id="pp${id}">—</td>
+    <td id="disc-cell${id}">
+      ${isHotel
+        ? `<span class="hotel-disc-pct" id="disc-pct${id}" style="font-family:var(--mono);font-size:12px;color:var(--orange);font-weight:500;">—</span>`
+        : `<select class="cell" id="disc-sel${id}" onchange="calc()">${opts}</select>`
+      }
+    </td>
+    <td id="sell${id}">
+      ${isHotel
+        ? `<input class="cell hotel-sell" type="number" id="hotel-sell${id}" value="${d.hotelSell||''}" placeholder="กรอก net" min="0" oninput="calc()">`
+        : `<span class="num">—</span>`
+      }
+    </td>
+    <td class="num" id="cost${id}">—</td>
+    <td id="mgn${id}">—</td>
+    <td id="mpct${id}">—</td>
+    <td><button class="del-btn" onclick="delRow(${id})">×</button></td>
+  `;
+  return tr;
+}
+
+function escH(s) { return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function addRow(d) {
+  document.getElementById('tbody').appendChild(makeRow(d || { name:'', dept:'', unit:1, ppunit:0, disc:0 }));
+  calc();
+}
+
+function delRow(id) {
+  const el = document.getElementById('r'+id);
+  if (el) { el.remove(); calc(); }
+}
+
+function fmt(n) { return Math.round(n).toLocaleString('th-TH'); }
+
+/* ── Collect rows as data array ── */
+function getRows() {
+  return [...document.querySelectorAll('#tbody tr')].map(tr => {
+    const ins = tr.querySelectorAll('input');
+    const sel = tr.querySelector('select');
+    const deptVal = (ins[1].value||'').toLowerCase();
+    const isHotel = deptVal === 'hotel';
+    const hotelSellEl = tr.querySelector('.hotel-sell');
+    return {
+      name:      ins[0].value,
+      dept:      ins[1].value,
+      unit:      parseFloat(ins[2].value) || 0,
+      ppunit:    parseFloat(ins[3].value) || 0,
+      disc:      isHotel ? 0 : parseInt(sel ? sel.value : 0),
+      hotelSell: isHotel && hotelSellEl ? parseFloat(hotelSellEl.value)||0 : 0,
+    };
+  });
+}
+
+/* ── Calc ── */
+function calc() {
+  let tPub=0, tSell=0, tCost=0;
+  document.querySelectorAll('#tbody tr').forEach(tr => {
+    const ins = tr.querySelectorAll('input');
+    const sel = tr.querySelector('select');
+    const id  = tr.id.replace('r','');
+    const unit   = parseFloat(ins[2].value)||0;
+    const ppunit = parseFloat(ins[3].value)||0;
+    const pp     = unit * ppunit;
+    const deptVal = (ins[1].value||'').toLowerCase();
+    const isHotel = deptVal === 'hotel';
+    let sell, discPct;
+    if (isHotel) {
+      const hotelSellEl = document.getElementById('hotel-sell'+id);
+      sell = hotelSellEl ? (parseFloat(hotelSellEl.value)||0) : 0;
+      discPct = pp > 0 ? ((1 - sell/pp)*100) : 0;
+      const pctEl = document.getElementById('disc-pct'+id);
+      if (pctEl) pctEl.textContent = discPct.toFixed(1)+'%';
+    } else {
+      const selEl = document.getElementById('disc-sel'+id) || tr.querySelector('select');
+      discPct = selEl ? parseInt(selEl.value) : 0;
+      sell = Math.round(pp * (1 - discPct/100));
+      document.getElementById('sell'+id).textContent = fmt(sell);
+    }
+    const cost = Math.round(sell * 0.4);
+    const mgn  = sell - cost;
+    const mpct = sell>0 ? Math.round((mgn/sell)*100) : 0;
+    tPub+=pp; tSell+=sell; tCost+=cost;
+    document.getElementById('pp'+id).textContent   = fmt(pp);
+    document.getElementById('cost'+id).textContent = fmt(cost);
+    const mEl = document.getElementById('mgn'+id);
+    mEl.textContent = fmt(mgn); mEl.className = mgn>=0?'gain':'loss';
+    const pEl = document.getElementById('mpct'+id);
+    pEl.textContent = mpct+'%'; pEl.className = mgn>=0?'gain':'loss';
+  });
+  const target = parseFloat(document.getElementById('target').value)||0;
+  const tMgn  = tSell-tCost;
+  const tMpct = tSell>0 ? Math.round((tMgn/tSell)*100) : 0;
+  const diff  = tSell-target;
+  document.getElementById('m-pub').textContent    = fmt(tPub)  +' ฿';
+  document.getElementById('m-sell').textContent   = fmt(tSell) +' ฿';
+  document.getElementById('m-cost').textContent   = fmt(tCost) +' ฿';
+  document.getElementById('m-margin').textContent = fmt(tMgn)  +' ฿';
+  document.getElementById('m-mpct').textContent   = '('+tMpct+'%)';
+  const diffEl = document.getElementById('m-diff');
+  if(!target){ diffEl.innerHTML=''; return; }
+  if(Math.abs(diff)<=1)  diffEl.innerHTML='<span class="badge badge-ok">= Target ✓</span>';
+  else if(diff>0)        diffEl.innerHTML='<span class="badge badge-warn">+'+fmt(diff)+' ฿ เกิน target</span>';
+  else                   diffEl.innerHTML='<span class="badge badge-ok">-'+fmt(Math.abs(diff))+' ฿ ต่ำกว่า target</span>';
+}
+
+/* ══════════════════════════════
+   SAVE / LOAD PACKAGES (localStorage)
+══════════════════════════════ */
+function allPackages() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; }
+  catch(e) { return {}; }
+}
+
+function refreshSelect(selectName) {
+  const sel = document.getElementById('pkg-select');
+  const pkgs = allPackages();
+  const names = Object.keys(pkgs).sort();
+  sel.innerHTML = '<option value="">— เลือก Package ที่บันทึกไว้ —</option>';
+  names.forEach(n => {
+    const opt = document.createElement('option');
+    opt.value = n; opt.textContent = n;
+    if (n === selectName) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function savePackage() {
+  const name = document.getElementById('pkg-name').value.trim();
+  if (!name) { toast('กรุณาใส่ชื่อ Package ก่อน'); return; }
+  const pkgs = allPackages();
+  pkgs[name] = {
+    target: document.getElementById('target').value,
+    rows: getRows(),
+  };
+  localStorage.setItem(LS_KEY, JSON.stringify(pkgs));
+  refreshSelect(name);
+  toast('บันทึก "' + name + '" แล้ว');
+}
+
+function loadPackage() {
+  const name = document.getElementById('pkg-select').value;
+  if (!name) return;
+  const pkgs = allPackages();
+  const pkg  = pkgs[name];
+  if (!pkg) return;
+
+  document.getElementById('pkg-name').value = name;
+  const inp = document.getElementById('pkg-name');
+  inp.style.width = ((name.length||inp.placeholder.length)+2)+'ch';
+  document.getElementById('target').value = pkg.target;
+
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  rid = 0;
+  pkg.rows.forEach(r => tbody.appendChild(makeRow(r)));
+  calc();
+  toast('โหลด "' + name + '" แล้ว');
+}
+
+function deletePackage() {
+  const name = document.getElementById('pkg-select').value;
+  if (!name) { toast('เลือก Package ที่ต้องการลบก่อน'); return; }
+  if (!confirm('ลบ "' + name + '" ออกจาก Saved?')) return;
+  const pkgs = allPackages();
+  delete pkgs[name];
+  localStorage.setItem(LS_KEY, JSON.stringify(pkgs));
+  refreshSelect('');
+  toast('ลบ "' + name + '" แล้ว');
+}
+
+/* ══════════════════════════════
+   EXPORT EXCEL
+══════════════════════════════ */
+function exportExcel() {
+  const pkgName = document.getElementById('pkg-name').value.trim() || 'Package Pricing';
+  const target  = parseFloat(document.getElementById('target').value) || 0;
+
+  const headers = ['รายการ','Dept.','Unit','PP/Unit','PP รวม','Discount %','ราคาขาย net','Cost 40%','Margin ฿','Margin %'];
+
+  const dataRows = [...document.querySelectorAll('#tbody tr')].map(tr => {
+    const ins  = tr.querySelectorAll('input');
+    const sel  = tr.querySelector('select');
+    const id   = tr.id.replace('r','');
+    const unit   = parseFloat(ins[2].value) || 0;
+    const ppunit = parseFloat(ins[3].value) || 0;
+    const pp     = unit * ppunit;
+    const deptV  = (ins[1].value||'').toLowerCase();
+    const isHot  = deptV === 'hotel';
+    let sell, discPct;
+    if (isHot) {
+      const hEl = tr.querySelector('.hotel-sell');
+      sell = hEl ? (parseFloat(hEl.value)||0) : 0;
+      discPct = pp > 0 ? Math.round((1 - sell/pp)*1000)/10 : 0;
+    } else {
+      discPct = sel ? parseInt(sel.value) : 0;
+      sell = Math.round(pp * (1 - discPct/100));
+    }
+    const cost   = Math.round(sell * 0.4);
+    const mgn    = sell - cost;
+    const mpct   = sell > 0 ? Math.round((mgn/sell)*100) : 0;
+    return [ins[0].value, ins[1].value, unit, ppunit, pp, discPct+'%', sell, cost, mgn, mpct+'%'];
+  });
+
+  // totals row
+  const totPub  = dataRows.reduce((s,r) => s + r[4], 0);
+  const totSell = dataRows.reduce((s,r) => s + r[6], 0);
+  const totCost = dataRows.reduce((s,r) => s + r[7], 0);
+  const totMgn  = totSell - totCost;
+  const totMpct = totSell > 0 ? Math.round((totMgn/totSell)*100) : 0;
+
+  const wsData = [
+    [pkgName],
+    ['Target ราคาขาย', target],
+    [],
+    headers,
+    ...dataRows,
+    [],
+    ['TOTAL', '', '', '', totPub, '', totSell, totCost, totMgn, totMpct+'%'],
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+  // column widths
+  ws['!cols'] = [22,10,6,10,10,10,14,10,10,10].map(w => ({ wch: w }));
+
+  // bold header row (row index 3)
+  const headerRowIdx = 3;
+  headers.forEach((_, ci) => {
+    const ref = XLSX.utils.encode_cell({ r: headerRowIdx, c: ci });
+    if (!ws[ref]) return;
+    ws[ref].s = { font: { bold: true }, fill: { fgColor: { rgb: 'F0F0EE' } } };
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Pricing');
+
+  const fname = (pkgName).replace(/\s+/g,'-').toLowerCase() + '.xlsx';
+  XLSX.writeFile(wb, fname);
+  toast('Export "' + fname + '" แล้ว');
+}
+
+/* ══════════════════════════════
+   SAVE AS IMAGE
+══════════════════════════════ */
+function saveImage() {
+  const btn     = document.getElementById('save-btn');
+  const addBtn  = document.getElementById('add-btn');
+  const delBtns = document.querySelectorAll('.del-btn');
+
+  btn.textContent = 'กำลังบันทึก...';
+  btn.style.pointerEvents = 'none';
+  addBtn.style.display = 'none';
+  delBtns.forEach(b => b.style.visibility = 'hidden');
+
+  html2canvas(document.getElementById('snap'), {
+    scale: 2, useCORS: true, backgroundColor: '#f7f7f5', logging: false,
+  }).then(canvas => {
+    const name = (document.getElementById('pkg-name').value.trim() || 'package-pricing')
+      .replace(/\s+/g,'-').toLowerCase();
+    const a = document.createElement('a');
+    a.download = name + '.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+
+    btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M8 1v9M5 7l3 3 3-3"/><path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg> รูปภาพ`;
+    btn.style.pointerEvents = '';
+    addBtn.style.display = '';
+    delBtns.forEach(b => b.style.visibility = '');
+    toast('บันทึกรูปแล้ว');
+  });
+}
+
+
+/* ── Dept change handler ── */
+function onDeptChange(input, id) {
+  const isHotel = input.value.trim().toLowerCase() === 'hotel';
+  const discCell = document.getElementById('disc-cell'+id);
+  const sellCell = document.getElementById('sell'+id);
+  if (!discCell || !sellCell) return;
+  const wasHotel = !!discCell.querySelector('.hotel-disc-pct');
+  if (isHotel === wasHotel) { calc(); return; }
+
+  if (isHotel) {
+    discCell.innerHTML = `<span class="hotel-disc-pct" id="disc-pct${id}" style="font-family:var(--mono);font-size:12px;color:var(--orange);font-weight:500;">—</span>`;
+    sellCell.innerHTML = `<input class="cell hotel-sell" type="number" id="hotel-sell${id}" value="" placeholder="กรอก net" min="0" oninput="calc()">`;
+  } else {
+    const opts = [0,5,10,15,20,25,30,50,100].map(v =>
+      `<option value="${v}">${v}%</option>`).join('');
+    discCell.innerHTML = `<select class="cell" id="disc-sel${id}" onchange="calc()">${opts}</select>`;
+    sellCell.innerHTML = `<span class="num">—</span>`;
+  }
+  calc();
+}
+
+/* ── Init ── */
+refreshSelect('');
+DEFAULTS.forEach(d => document.getElementById('tbody').appendChild(makeRow(d)));
+calc();
+</script>
+</body>
+</html>
